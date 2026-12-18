@@ -1,0 +1,47 @@
+
+name: Build DualBuds APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract source ZIP
+        run: |
+          unzip -q DualBuds-Complete-Source.zip -d /tmp/dualbuds
+          find /tmp/dualbuds -name settings.gradle.kts -print
+
+      - name: Locate project
+        run: |
+          PROJECT_DIR=$(dirname "$(find /tmp/dualbuds -name settings.gradle.kts | head -1)")
+          test -n "$PROJECT_DIR"
+          cp -R "$PROJECT_DIR"/. .
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Build debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DualBuds-APK
+          path: app/build/outputs/apk/debug/*.apk

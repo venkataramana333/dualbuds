@@ -18,13 +18,12 @@ jobs:
       - name: Extract source ZIP
         run: |
           unzip -q DualBuds-Complete-Source.zip -d /tmp/dualbuds
-          find /tmp/dualbuds -name settings.gradle.kts -print
 
-      - name: Locate project
+      - name: Locate and copy Android project
         run: |
           PROJECT_DIR=$(dirname "$(find /tmp/dualbuds -name settings.gradle.kts | head -1)")
-          test -n "$PROJECT_DIR"
-          cp -R "$PROJECT_DIR"/. .
+          test -f "$PROJECT_DIR/app/build.gradle.kts"
+          rsync -a --exclude='.github' "$PROJECT_DIR"/ ./
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -32,13 +31,21 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Build debug APK
+      - name: Configure Android SDK
         run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -1)
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
+        run: gradle --no-daemon :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
